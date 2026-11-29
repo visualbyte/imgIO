@@ -20,6 +20,8 @@ This is the **proof of concept** described in the PRD (`documents/PRD Drag-and-D
 
 Settings live in a window of their own, but the update feature (F25, F26) and the P1 items (app-icon drop, recursive folders) are still to come. See section 10 of the PRD for the milestones.
 
+Camera RAW is read on macOS through the system's own pipeline, and on Windows through LibRaw. The Windows build has not been produced or run on Windows hardware yet.
+
 ## Install
 
 Releases are built by `.github/workflows/release.yml` on a `v*` tag and published as a draft on the Releases page.
@@ -37,8 +39,6 @@ NOTARY_APPLE_ID=you@example.com NOTARY_TEAM_ID=TEAMID NOTARY_APPLE_PASSWORD=xxxx
 ```
 
 `brew install create-dmg` gives the styled window; without it the script still builds a disk image, just without the drawn background.
-
-Camera RAW is read on macOS through the system's own pipeline, and on Windows through LibRaw. The Windows build has not been produced or run on Windows hardware yet.
 
 ## Requirements
 
