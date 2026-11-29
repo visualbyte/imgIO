@@ -28,7 +28,7 @@ jobs:
     outputs:
       value: ${{ steps.read.outputs.value }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: read
         run: |
           if [ -n "${{ inputs.version }}" ]; then
@@ -56,9 +56,9 @@ jobs:
       VERSION: ${{ needs.version.outputs.value }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -106,7 +106,7 @@ jobs:
           NOTARY_APPLE_PASSWORD: ${{ secrets.NOTARY_APPLE_PASSWORD }}
         run: packaging/macos/sign_and_package.sh dist/imgIO.app "$VERSION"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: imgIO-macos-${{ matrix.arch }}
           path: dist/*.dmg
@@ -127,9 +127,9 @@ jobs:
       VERSION: ${{ needs.version.outputs.value }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -162,7 +162,7 @@ jobs:
           if ($env:IMGIO_ARCH -eq "arm64") { $switches = @("/DIMGIO_ARM64") + $switches }
           & $iscc @switches "packaging\windows\imgIO.iss"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: imgIO-windows-${{ matrix.arch }}
           path: dist/*setup.exe
@@ -173,7 +173,7 @@ jobs:
     needs: [version, macos, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
