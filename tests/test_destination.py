@@ -7,8 +7,10 @@ existing folder is reused, never duplicated, and nothing is ever overwritten.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
+import pytest
 from PIL import Image
 from PySide6.QtCore import QSettings
 
@@ -108,8 +110,27 @@ def test_a_chosen_destination_without_a_folder_falls_back_to_the_default(tmp_pat
     )
 
 
-def test_the_unwritable_destination_fails_that_file_only(tmp_path):
-    folder = tmp_path / "converted_imgIO"
+def test_a_destination_that_cannot_be_made_fails_that_file_only(tmp_path):
+    """A file where the folder should go: one drop fails, the rest still convert."""
+    blocked = tmp_path / "blocked"
+    blocked.mkdir()
+    (blocked / CONVERTED_FOLDER_NAME).write_bytes(b"I am in the way")
+    first = make_png(blocked / "photo.png")
+    second = make_png(tmp_path / "elsewhere" / "photo.png")
+
+    failed = convert(first, Format.JPG, 90)
+    fine = convert(second, Format.JPG, 90)
+
+    assert failed.status is Status.FAILED
+    assert failed.message
+    assert failed.output is None
+    assert fine.status is Status.CONVERTED
+    assert fine.output.exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod does not deny writes on Windows")
+def test_a_folder_that_refuses_writes_says_so(tmp_path):
+    folder = tmp_path / CONVERTED_FOLDER_NAME
     folder.mkdir()
     folder.chmod(0o500)  # read and execute, no write
     source = make_png(tmp_path / "photo.png")
