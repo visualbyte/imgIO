@@ -2,7 +2,7 @@
 
 Nov 16, 2026 · @Vishal Gupta
 
-**Revision 11, 16 Nov 2026.** The PNG mode no longer shows a disabled quality control; the row is replaced by one sentence. The interface stops saying "no telemetry" and uses plain wording instead. Revision 10 brought in Lucide pictograms and fixed icon and action slots. Revision 9 made every button lock on the click. Revision 8 moved the gear to a fixed bottom strip and disabled it outside the ready state. Revision 7 made the session area one stage with three states, removed the status bar, and added Stop (F31) and a separate Details window (F32). Revision 6 enlarged the window and introduced the green tick. Revision 5 recorded the proof of concept and fixed PyInstaller as the packaging tool. Revision 4 fixed the toolkit at PySide6 6.12 and the minimum macOS at 14. Revision 3 made conversion unconditional (F21 to F23 withdrawn, F8 replaced them). Revision 2 settled the name, output-naming rules, owner identity and packaging constraints. See "Decided" in section 10.
+**Revision 13, 29 Nov 2026.** Outputs can be shrunk to a long edge or to fit inside a box (F34), shaped after Lightroom's export sizing. Photos are never enlarged and never cropped. Revision 12, 29 Nov 2026. Outputs now go into a `converted_imgIO` folder beside each source, with a destination setting (F33). Camera RAW input is in (F29) on both platforms: macOS decodes with the system's ImageIO, Windows with rawpy/LibRaw, because rawpy publishes no Intel-Mac wheel. Revision 11: the PNG mode no longer shows a disabled quality control; the row is replaced by one sentence. The interface stops saying "no telemetry" and uses plain wording instead. Revision 10 brought in Lucide pictograms and fixed icon and action slots. Revision 9 made every button lock on the click. Revision 8 moved the gear to a fixed bottom strip and disabled it outside the ready state. Revision 7 made the session area one stage with three states, removed the status bar, and added Stop (F31) and a separate Details window (F32). Revision 6 enlarged the window and introduced the green tick. Revision 5 recorded the proof of concept and fixed PyInstaller as the packaging tool. Revision 4 fixed the toolkit at PySide6 6.12 and the minimum macOS at 14. Revision 3 made conversion unconditional (F21 to F23 withdrawn, F8 replaced them). Revision 2 settled the name, output-naming rules, owner identity and packaging constraints. See "Decided" in section 10.
 
 ## 1. Overview
 
@@ -27,7 +27,7 @@ v1 does one thing: drop images, get JPG or PNG files beside the originals, fast 
 
 - Resizing, cropping, editing, renaming or metadata editing
 - Output formats other than JPG and PNG (WebP, HEIC and AVIF output are future work)
-- Linux, mobile, command-line mode, cloud upload, camera RAW input in v1 (planned later, so the design must allow it)
+- Linux, mobile, command-line mode, cloud upload
 
 **Success targets** (proposed; adjust after the first prototype)
 
@@ -57,7 +57,7 @@ P0 = must ship in v1, P1 = should ship in v1, P2 = later.
 | F1 | The main window accepts dropped files (and folders, see F14). | P0 |
 | F2 | Conversion starts immediately on drop, with no confirmation step. | P0 |
 | F3 | Each output is written to the same directory as its source, with the same base name and the new extension (`photo.png` becomes `photo.jpg`). Files dropped from different folders each output beside their own source. | P0 |
-| F4 | Never overwrite. Target is `<stem>.<ext>`, where the stem keeps the source's exact casing and the extension is always lowercase. If the target exists, use `<stem> (1).<ext>`, then `<stem> (2).<ext>`, incrementing until a free name is found; exactly one space before the `(`. Existing names are compared case-insensitively and Unicode-normalised, so `Photo.jpg` blocks `photo.jpg` on every filesystem, and the suffix keeps the source's casing (`Photo.png` gives `Photo (1).jpg`). | P0 |
+| F4 | Never overwrite. Target is `<stem>.<ext>` inside the destination chosen by F33, where the stem keeps the source's exact casing and the extension is always lowercase. If the target exists, use `<stem> (1).<ext>`, then `<stem> (2).<ext>`, incrementing until a free name is found; exactly one space before the `(`. Existing names are compared case-insensitively and Unicode-normalised, so `Photo.jpg` blocks `photo.jpg` on every filesystem, and the suffix keeps the source's casing (`Photo.png` gives `Photo (1).jpg`). | P0 |
 | F5 | Source files are never modified, moved or deleted. | P0 |
 | F6 | Input formats: PNG, JPEG, WebP, GIF (first frame only), BMP, TIFF. Detect the format from file contents, not the extension. | P0 |
 | F7 | HEIC/HEIF input (and AVIF if the library supports it) via a decoder plug-in, since iPhone photos are a main use case. | P0 |
@@ -79,10 +79,12 @@ P0 = must ship in v1, P1 = should ship in v1, P2 = later.
 | F26 | Update install: download, verify the signed update manifest against a public key built into the app (Authenticode is not available, since Windows builds ship unsigned), install and relaunch. Only install when no conversion is running. The user can postpone or skip a version. A failed update never blocks the app. | P0 |
 | F27 | Decoders sit behind a plug-in interface (Pillow built in, pillow-heif for HEIC and AVIF), so new input formats such as camera RAW can be added without touching the UI, naming or output code. | P0 |
 | F28 | Platforms: macOS on Apple Silicon and Intel, Windows on x64 and ARM64. | P0 |
-| F29 | Camera RAW input (via rawpy/LibRaw), through the F27 interface. | P2 |
+| F29 | Camera RAW input, through the F27 interface: CR2, CR3, CRW, NEF, NRW, ARW, SR2, SRF, RAF, ORF, RW2, PEF, SRW, DNG, 3FR, FFF, IIQ, RWL, X3F, MRW, ERF, KDC, DCR, developed at full resolution with a colour profile and EXIF carried to JPG output. Implemented in revision 12: macOS uses ImageIO through PyObjC, Windows uses rawpy/LibRaw (section 6). Both return an ordinary Pillow image, so rotation, flattening and saving are shared. | P2 |
 | F30 | Optional "replace original" mode for in-place conversion. If added, the original goes to the Trash or Recycle Bin, never permanently deleted. | P2 |
 | F31 | Stop: while a batch runs and more than one file is queued, a Stop button finishes the file in hand, discards the rest, and reports "Stopped after 3 of 12" with the number not converted. No output is ever left half written. | P0 |
 | F32 | Details window: a separate, non-modal window listing every file in the batch with its result, output name and before/after size. It opens from the Details button, closes with Esc or Close, and closes when a new batch starts. | P0 |
+| F33 | Output destination, one setting with three choices and no dialogs: a `converted_imgIO` folder beside each source (default), beside the original, or one folder the user picks. An existing folder is reused, never duplicated. A missing folder is created at the first write. A chosen folder that has been cleared falls back to the default, and a destination that cannot be written fails that one file with "Can't write to this folder". | P0 |
+| F34 | Output size, one setting with three choices: same as the original (default), a long edge in pixels, or a width × height box to fit inside. Aspect ratio is always kept and a photo is never enlarged, so a smaller file than the setting asks for is written unchanged and noted as "Kept at original size". Resampling is Lanczos, one pass, after rotation and flattening. EXIF pixel dimensions are rewritten to the written size. No DPI and no output sharpening in this revision. | P0 |
 
 *F21 to F23 (the optimise prompt, the ` optimised` suffix and the "already optimal" rule) were withdrawn in revision 3. F8 replaces them: conversion is unconditional and driven entirely by the current settings. Requirement numbering is unchanged so existing references elsewhere stay valid.*
 
@@ -224,7 +226,7 @@ The assessment column is my judgement; the size anecdote, the licensing differen
 
 **Versions.** PySide6 6.11 shipped in March 2026; Qt 6.12 LTS was released on 30 September 2026. Verified on PyPI on 16 Nov 2026: PySide6 6.12.0 publishes `macosx_14_0_universal2`, `win_amd64` and `win_arm64` wheels and declares Python 3.10–3.15. **The effective Python floor is 3.11, not 3.10**, because Pillow 13.0.0 requires `>=3.11`. **Pin an exact 6.12 version.** That fixes the minimum macOS at 14 and the minimum Python at 3.11.
 
-**Imaging library.** Use Pillow for decoding, EXIF orientation (`ImageOps.exif_transpose`), colour-mode conversion and saving, with `pillow-heif` registered for HEIC and AVIF (required in v1). Pillow identifies files by content rather than extension, which F6 relies on. Camera RAW is planned for later, and `rawpy` (a Python wrapper around LibRaw) is the likely route: the wrapper is MIT-licensed, and its repository also carries LibRaw's LGPL-2.1 licence file. Keep every decoder behind the plug-in interface (F27) so adding RAW touches nothing else. Check the licences of all native libraries bundled in the wheels (libheif, LibRaw) during release prep.
+**Imaging library.** Use Pillow for decoding, EXIF orientation (`ImageOps.exif_transpose`), colour-mode conversion and saving, with `pillow-heif` registered for HEIC and AVIF (required in v1). Pillow identifies files by content rather than extension, which F6 relies on. Camera RAW is decoded by the platform. macOS uses ImageIO through `pyobjc-framework-Quartz`: it ships with the OS, needs no compile, and develops the same camera list as Preview at full sensor resolution. Windows uses rawpy/LibRaw, which has wheels for `win_amd64` and `win_arm64` on every supported Python. rawpy was the first choice for macOS too and was dropped after measuring: 0.28.0 publishes no Intel-Mac wheel (only `macosx_11_0_arm64`), so the `macos-intel` build could not install or package it. Keep every decoder behind the plug-in interface (F27) so the UI, naming and output code stay untouched. Check the licences of all native libraries bundled in the wheels (libheif) during release prep.
 
 **Suggested structure**
 
@@ -350,7 +352,7 @@ Every failure is reported per file in the result list. One bad file never stops 
 
 **Test plan**
 
-- Unit tests for the convert and naming modules using a fixture set: PNG with alpha, 16-bit PNG, CMYK JPEG, EXIF-rotated JPEG, a JPEG saved at low quality, an already-optimally-encoded JPEG and PNG, animated GIF, WebP, TIFF, HEIC, corrupt file, 0-byte file, a 100 MP image.
+- Unit tests for the convert and naming modules using a fixture set: PNG with alpha, 16-bit PNG, CMYK JPEG, EXIF-rotated JPEG, a JPEG saved at low quality, an already-optimally-encoded JPEG and PNG, animated GIF, WebP, TIFF, HEIC, camera RAW (orientation, profile and EXIF carried; a real camera file is named by `IMGIO_RAW_FIXTURE` because one RAW outweighs the rest of the fixtures), corrupt file, 0-byte file, a 100 MP image.
 - Manual matrix: macOS on Apple Silicon and Intel, Windows on x64 and ARM64, each on a fresh user account or VM using the packaged build, not only a dev run.
 - Update tests: serve a local test feed, upgrade from the previous version to the new one on all four targets, and test a tampered package and an unreachable feed.
 - Drag sources: Finder, Explorer, desktop, Downloads, a network share, OneDrive/iCloud folders, a read-only folder.
@@ -382,7 +384,10 @@ Built and run on the Apple Silicon development machine (macOS 15.6.1, Python 3.1
 
 **Decided**
 
-- HEIC input is required in v1. Camera RAW comes later, so decoders are plug-ins.
+- **Size follows Lightroom's export dialog (revision 13).** Two requests cover web sharing: a long edge, which is what a phone, a blog or a chat window cares about, and a box, which is what a fixed layout cares about. Cropping is deliberately absent, and so is enlarging: a 1200 px photo asked for 2048 px stays 1200 px and the Details window says so. Lightroom's ppi field is left out because it does not change pixel dimensions, and output sharpening is left out because it is a separate step with its own settings; both can be added later without touching this design.
+- **Outputs land in a folder of their own (revision 12).** The default is `converted_imgIO` beside each source, so a drop into a folder of photographs leaves that folder as it was. The setting offers the source folder and one chosen folder for people who want those instead. A cleared choice falls back to the default rather than to an unknown place, and an unwritable destination costs one file, not the batch.
+- **Camera RAW is decoded by macOS ImageIO (revision 12).** The file is developed at full sensor resolution through the system's own pipeline, so a JPG matches what Preview shows, with the camera's colour profile and its EXIF carried across. Embedded previews were rejected: many are 1616 px thumbnails, which would make the converter lose most of a 45 MP photograph. rawpy was rejected on measurement, not taste: no Intel-Mac wheel exists, and the app's own build matrix includes `macos-intel`. Windows uses rawpy/LibRaw for the same camera list, rendered by LibRaw with camera white balance and an sRGB profile.
+- HEIC input is required in v1. Camera RAW came later, so decoders are plug-ins.
 - **Only controls that apply are shown (revision 11).** When PNG is selected, the quality row is replaced by one sentence rather than disabled. A control that cannot do anything in the current mode reads as broken, not as unavailable, and the window keeps its height so nothing jumps. "No telemetry" is replaced by plain wording in the interface: "No account. No tracking."
 - **Pictograms are Lucide, painted from path data (revision 10).** Lucide is ISC licensed, so it can live in a public MIT repository as long as its notice ships in `THIRD_PARTY_NOTICES.md`. Drawing from path data keeps every icon crisp, theme-aware and free of image files. Status marks use green, yellow and red with a light-theme and a dark-theme value; the stroke width was specified only for the 32 px gear.
 - **Every action button locks on click (revision 9).** The click disables the button before the action runs, an action with a duration says so in the button's own words, and re-enabling waits for the state to finish. A disabled button cannot be triggered twice.
@@ -411,7 +416,7 @@ Built and run on the Apple Silicon development machine (macOS 15.6.1, Python 3.1
 
 **The developer decides during the proof of concept**
 
-- **Library availability.** Confirmed for Pillow and pillow-heif on all four targets (see Decided). rawpy wheels for Intel Mac and Windows ARM64 remain to be checked when camera RAW is added; report back before dropping a format or a platform.
+- **Library availability.** Confirmed for Pillow, pillow-heif and pyobjc on all four targets (see Decided). Camera RAW was settled in revision 12: `pyobjc-framework-Quartz` publishes a `cp315` universal2 wheel, so Intel Mac, Apple Silicon and both Windows targets install cleanly.
 
 **Deferred: decide when that work starts, not before**
 
@@ -419,7 +424,6 @@ Built and run on the Apple Silicon development machine (macOS 15.6.1, Python 3.1
 
 **Later**
 
-- Camera RAW: which formats first, and whether to use the embedded preview or a full develop.
 - "Replace original" mode (F30): not in v1. If added, originals go to the Trash or Recycle Bin.
 
 ## Sources

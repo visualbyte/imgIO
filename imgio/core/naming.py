@@ -48,15 +48,19 @@ def next_free_name(directory: Path, stem: str, ext: str) -> str:
     raise OSError(f"No free name for {stem}.{ext} in {directory}")
 
 
-def reserve_target(source: Path, ext: str) -> Path:
-    """Create and return an empty output file beside `source`.
+def reserve_target(source: Path, ext: str, directory: Path | None = None) -> Path:
+    """Create and return an empty output file, beside `source` by default.
+
+    A missing destination folder is made here, at the moment of writing, so a
+    folder only appears when there is something to put in it.
 
     The file is created exclusively, so a name that already exists - even one
     that differs only by case - is never reused. The caller writes the image to
     a temporary file and then renames it over this placeholder, which keeps a
     crash or a full disk from leaving a half-written image behind.
     """
-    directory = source.parent
+    directory = Path(directory) if directory is not None else source.parent
+    directory.mkdir(parents=True, exist_ok=True)
     taken = {_key(entry.name) for entry in _iter_dir(directory)}
 
     for name in candidate_names(source.stem, ext):

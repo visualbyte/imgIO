@@ -43,8 +43,21 @@ pillow-heif is distributed under the BSD 3-Clause licence. libheif, bundled
 inside that wheel, is distributed under the GNU Lesser General Public License,
 version 3.
 
+## PyObjC
+
+Camera RAW decoding on macOS uses **PyObjC** (`pyobjc-framework-Quartz`) to call
+ImageIO, the system's own image pipeline. PyObjC is distributed under the MIT
+licence. Copyright (c) 2002-2026 Ronald Oussoren and contributors.
+
+## rawpy and LibRaw
+
+Camera RAW decoding on Windows uses **rawpy**, distributed under the MIT
+licence. rawpy bundles **LibRaw** for demosaicing and colour rendering, which is
+distributed under the GNU Lesser General Public License, version 2.1, and the
+Common Development and Distribution License, version 1.0.
+
 ---
 
-The full licence texts of Qt, Pillow, pillow-heif and libheif are added to the
-packaged app at release (milestone 6 in the PRD). This file records what is in
-use now.
+The full licence texts of Qt, Pillow, pillow-heif, libheif, PyObjC, rawpy and
+LibRaw are added to the packaged app at release (milestone 6 in the PRD). This
+file records what is in use now.

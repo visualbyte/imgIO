@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
     decoders.register()
     if decoders.heif_unavailable_reason():
         log.warning("HEIC and AVIF decoding unavailable: %s", decoders.heif_unavailable_reason())
+    if decoders.raw_unavailable_reason():
+        log.warning("Camera RAW decoding unavailable: %s", decoders.raw_unavailable_reason())
 
     app = QApplication(argv)
     app.setApplicationName("imgIO")

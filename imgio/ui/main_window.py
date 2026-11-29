@@ -20,7 +20,8 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..core import decoders
-from ..core.convert import Format, Result, Status, convert
+from ..core.convert import Destination, Format, Result, Status, convert
+from ..core.scale import Scale
 from ..settings import Settings
 from .details_window import DetailsWindow
 from .human import human_size
@@ -55,10 +56,21 @@ class _BatchWorker(QThread):
 
     result = Signal(object)
 
-    def __init__(self, fmt: Format, quality: int, parent=None) -> None:
+    def __init__(
+        self,
+        fmt: Format,
+        quality: int,
+        destination: Destination,
+        folder: Path | None,
+        scale: Scale,
+        parent=None,
+    ) -> None:
         super().__init__(parent)
         self._fmt = fmt
         self._quality = quality
+        self._destination = destination
+        self._folder = folder
+        self._scale = scale
         self._queue: deque[Path] = deque()
         self._lock = threading.Lock()
         self._cancel = False
@@ -83,7 +95,9 @@ class _BatchWorker(QThread):
                 source = self._queue.popleft()
                 self.current = source
             try:
-                result = convert(source, self._fmt, self._quality)
+                result = convert(
+                    source, self._fmt, self._quality, self._destination, self._folder, self._scale
+                )
             except Exception as exc:  # noqa: BLE001 - the thread must always report back
                 result = Result(source, Status.FAILED, message=str(exc) or "Something went wrong")
             self.result.emit(result)
@@ -295,7 +309,14 @@ class MainWindow(QMainWindow):
         self._stopped = False
         self._total = len(files)
 
-        worker = _BatchWorker(self._settings.format, self._settings.quality, self)
+        worker = _BatchWorker(
+            self._settings.format,
+            self._settings.quality,
+            self._settings.destination,
+            self._settings.custom_folder,
+            self._settings.scale,
+            self,
+        )
         worker.result.connect(self._on_result)
         worker.finished.connect(self._on_finished)
         self._worker = worker

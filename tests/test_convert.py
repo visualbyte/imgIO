@@ -6,9 +6,18 @@ import pytest
 from PIL import Image
 
 from imgio.core import decoders
-from imgio.core.convert import Format, Status, convert
+from imgio.core.convert import Destination, Format, Status
+from imgio.core.convert import convert as convert_file
 
 decoders.register()
+
+
+def convert(source, fmt, quality=90):
+    """Every test in this file is about naming, so outputs stay beside the source.
+
+    Where files go is the destination tests' subject, not this file's.
+    """
+    return convert_file(source, fmt, quality, Destination.BESIDE)
 
 
 def make_image(path, size=(40, 30), mode="RGB", colour=(200, 30, 30), **save):

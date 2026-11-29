@@ -13,6 +13,11 @@ dependencies = [
     "PySide6-Essentials==6.12.0",
     "Pillow>=13.0,<14",
     "pillow-heif>=1.8,<2",
+    # Camera RAW. macOS decodes it with ImageIO through PyObjC; Windows uses
+    # rawpy (LibRaw), because rawpy publishes no Intel-Mac wheel and so cannot
+    # serve the macos-intel build.
+    "pyobjc-framework-Quartz==13.1; sys_platform == 'darwin'",
+    "rawpy==0.28.0; sys_platform == 'win32'",
 ]
 
 [project.gui-scripts]

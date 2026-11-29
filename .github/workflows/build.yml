@@ -46,7 +46,7 @@ jobs:
         if: runner.os == 'Windows'
         run: >
           pyinstaller --noconfirm --clean --windowed --name imgIO
-          --collect-all pillow_heif --noupx main.py
+          --collect-all pillow_heif --collect-all rawpy --noupx main.py
 
       - name: Package (macOS)
         if: runner.os == 'macOS'
