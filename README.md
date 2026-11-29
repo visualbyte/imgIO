@@ -17,7 +17,25 @@ This is the **proof of concept** described in the PRD (`documents/PRD Drag-and-D
 
 ## What is not built yet
 
-Settings live in a window of their own, but the update feature (F25, F26), the P1 items (app-icon drop, recursive folders), and signing and notarization are still to come. See section 10 of the PRD for the milestones.
+Settings live in a window of their own, but the update feature (F25, F26) and the P1 items (app-icon drop, recursive folders) are still to come. See section 10 of the PRD for the milestones.
+
+## Install
+
+Releases are built by `.github/workflows/release.yml` on a `v*` tag and published as a draft on the Releases page.
+
+- **macOS** — open the `.dmg` and drag `imgIO` onto the `Applications` folder beside it. The disk image is signed with a Developer ID, notarized by Apple and stapled, so Gatekeeper opens it without a warning on a machine that has never seen the download.
+- **Windows** — run the `setup.exe`. It installs for the current user only, so it never asks for an administrator password, and it can be uninstalled from Settings → Apps. The installer is unsigned: on first run SmartScreen shows *Windows protected your PC*. Choose **More info**, then **Run anyway**.
+
+The release job needs six repository secrets. Without them the macOS job stops at signing instead of uploading something unsigned: `MACOS_CERT_P12` and `MACOS_CERT_PASSWORD` (a Developer ID Application certificate exported as `.p12`), `KEYCHAIN_PASSWORD` (any random string), and `NOTARY_APPLE_ID`, `NOTARY_TEAM_ID` and `NOTARY_APPLE_PASSWORD` (an Apple ID app-specific password).
+
+To produce the macOS disk image by hand — for example to check signing before tagging — build with PyInstaller as CI does, then:
+
+```shell
+NOTARY_APPLE_ID=you@example.com NOTARY_TEAM_ID=TEAMID NOTARY_APPLE_PASSWORD=xxxx-xxxx-xxxx-xxxx \
+  packaging/macos/sign_and_package.sh dist/imgIO.app 0.1.0
+```
+
+`brew install create-dmg` gives the styled window; without it the script still builds a disk image, just without the drawn background.
 
 ## Requirements
 

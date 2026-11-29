@@ -1,0 +1,189 @@
+name: release
+
+# Builds the installers for direct download. Nothing here talks to the App
+# Store: macOS gets a signed, notarized disk image, Windows an unsigned
+# per-user installer.
+#
+# Trigger with a tag (`git tag v0.1.0 && git push --tags`) or by hand from the
+# Actions tab, where a version can be typed in.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the leading v (defaults to pyproject.toml)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.read.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            value="${{ inputs.version }}"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            value="${GITHUB_REF_NAME#v}"
+          else
+            value="$(python3 -c 'import pathlib, tomllib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')"
+          fi
+          echo "version: $value"
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS (${{ matrix.arch }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, arch: arm64 }
+          - { os: macos-15-intel, arch: x86_64 }
+    env:
+      VERSION: ${{ needs.version.outputs.value }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -r requirements-dev.txt
+          brew install create-dmg
+
+      - name: Lint and test
+        run: |
+          ruff check imgio tests main.py
+          python -m pytest -q
+
+      - name: Build
+        run: >
+          pyinstaller --noconfirm --clean --windowed --name imgIO
+          --osx-bundle-identifier com.vishalgupta.imgio
+          --collect-all pillow_heif --noupx main.py
+
+      - name: Import the signing certificate
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          printf '%s' "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" \
+            -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" \
+            $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security find-identity -v -p codesigning "$keychain"
+
+      - name: Sign, package and notarize
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+          NOTARY_APPLE_PASSWORD: ${{ secrets.NOTARY_APPLE_PASSWORD }}
+        run: packaging/macos/sign_and_package.sh dist/imgIO.app "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imgIO-macos-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, arch: x64 }
+          - { os: windows-11-arm, arch: arm64 }
+    env:
+      VERSION: ${{ needs.version.outputs.value }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint and test
+        run: |
+          ruff check imgio tests main.py
+          python -m pytest -q
+
+      - name: Build
+        run: >
+          pyinstaller --noconfirm --clean --windowed --name imgIO
+          --collect-all pillow_heif --noupx main.py
+
+      - name: Build the installer
+        shell: pwsh
+        env:
+          IMGIO_VERSION: ${{ needs.version.outputs.value }}
+          IMGIO_ARCH: ${{ matrix.arch }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          $switches = @("/DIMGIO_VERSION=$env:IMGIO_VERSION", "/DIMGIO_ARCH=$env:IMGIO_ARCH")
+          if ($env:IMGIO_ARCH -eq "arm64") { $switches = @("/DIMGIO_ARM64") + $switches }
+          & $iscc @switches "packaging\windows\imgIO.iss"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imgIO-windows-${{ matrix.arch }}
+          path: dist/*setup.exe
+          if-no-files-found: error
+
+  publish:
+    name: Draft the release
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.value }}
+        run: |
+          gh release create "v$VERSION" artifacts/* \
+            --draft \
+            --title "imgIO $VERSION" \
+            --generate-notes
