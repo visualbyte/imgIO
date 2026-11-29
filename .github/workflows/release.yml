@@ -173,6 +173,9 @@ jobs:
     needs: [version, macos, windows]
     runs-on: ubuntu-latest
     steps:
+      # gh writes the release notes from the git history, so it needs a checkout.
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
